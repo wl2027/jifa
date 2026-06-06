@@ -11,11 +11,15 @@
 jifa:
   role: standalone-worker
   storage-path: ${user.home}/jifa-storage
-  database-host: ${MYSQL_HOST:}
+  database-host: ${MYSQL_HOST:127.0.0.1:3306}
   database-name: ${MYSQL_DATABASE:jifa}
   database-user: ${MYSQL_USER:jifa}
   database-password: ${MYSQL_PASSWORD:jifa}
   disabled-file-transfer-methods: [ scp ]
+  port: 8111
+  mcp-enabled: true
+  allow-login: true
+  allow-anonymous-access: false
 
 spring:
   servlet:

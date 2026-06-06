@@ -55,7 +55,7 @@ public class StorageRelatedTasks extends ConfigurationAccessor {
         this.storageService = storageService;
     }
 
-    @Scheduled(initialDelay = 1, fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(initialDelay = 48, fixedDelay = 48, timeUnit = TimeUnit.HOURS)
     public void cleanup() {
         if (!shouldClean()) {
             return;

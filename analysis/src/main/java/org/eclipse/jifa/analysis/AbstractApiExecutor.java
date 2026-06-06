@@ -261,6 +261,11 @@ public abstract class AbstractApiExecutor<Analyzer> implements ApiExecutor {
     protected void cachedAnalyzerRemoved(Analyzer analyzer) {
     }
 
+    @Override
+    public void close() {
+        cachedAnalyzer.invalidateAll();
+    }
+
     private Object checkApiReturnValue(Object rv) {
         if (rv instanceof Future<?>) {
             throw new IllegalStateException("Analysis api must not return a Future");

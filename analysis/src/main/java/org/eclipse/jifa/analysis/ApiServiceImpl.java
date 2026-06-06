@@ -83,6 +83,11 @@ public class ApiServiceImpl implements ApiService {
         return null;
     }
 
+    @Override
+    public void close() {
+        executors.values().forEach(ApiExecutor::close);
+    }
+
     static ApiService instance() {
         return Holder.INSTANCE;
     }

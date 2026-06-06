@@ -10,35 +10,33 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  ********************************************************************************/
-import {fileURLToPath, URL} from 'node:url'
+import { fileURLToPath,URL } from 'node:url'
 
-import {defineConfig} from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 import AutoImport from 'unplugin-auto-import/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import Components from 'unplugin-vue-components/vite'
-import {ElementPlusResolver} from 'unplugin-vue-components/resolvers'
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [
     vue({
       template: {
         compilerOptions: {
-          isCustomElement: (tag) => ['flame-graph'].includes(tag),
+          isCustomElement: (tag) => ['flame-graph'].includes(tag)
         }
       }
     }),
     vueJsx(),
     AutoImport({
-      imports: [
-        'vue'
-      ],
-      resolvers: [ElementPlusResolver()],
+      imports: ['vue'],
+      resolvers: [ElementPlusResolver()]
     }),
     Components({
       resolvers: [ElementPlusResolver()],
       dirs: []
-    }),
+    })
   ],
   resolve: {
     alias: {
@@ -49,16 +47,16 @@ export default defineConfig({
     port: 8089,
     proxy: {
       '/jifa-api': {
-        target: 'http://localhost:8102',
+        target: 'http://localhost:8111'
       },
       '/oauth2': {
-        target: 'http://localhost:8102',
+        target: 'http://localhost:8111'
       },
       '/login': {
-        target: 'http://localhost:8102',
+        target: 'http://localhost:8111'
       },
       '/jifa-stomp': {
-        target: 'ws://localhost:8102',
+        target: 'ws://localhost:8111',
         ws: true
       }
     }
@@ -66,4 +64,4 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 10240
   }
-})
+});

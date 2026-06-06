@@ -14,6 +14,7 @@ package org.eclipse.jifa.server.service.impl;
 
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.jifa.analysis.Api;
 import org.eclipse.jifa.analysis.ApiService;
@@ -95,6 +96,13 @@ public class AnalysisApiServiceImpl extends ConfigurationAccessor implements Ana
                     }
                 }
             }
+        }
+    }
+
+    @PreDestroy
+    private void destroy() {
+        if (apiService != null) {
+            apiService.close();
         }
     }
 

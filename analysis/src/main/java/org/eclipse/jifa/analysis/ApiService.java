@@ -48,4 +48,9 @@ public interface ApiService {
      * @return the relevant namespace if the payload may be analyzed, otherwise null
      */
     String deduceNamespaceByContent(byte[] content);
+
+    /**
+     * Release service level resources and reset loaded executors.
+     */
+    void close();
 }

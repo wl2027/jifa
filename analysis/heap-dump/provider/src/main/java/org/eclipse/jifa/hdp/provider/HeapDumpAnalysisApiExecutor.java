@@ -22,6 +22,7 @@ import org.eclipse.osgi.internal.location.EquinoxLocations;
 import org.eclipse.osgi.service.datalocation.Location;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.Constants;
+import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.launch.Framework;
 import org.osgi.framework.launch.FrameworkFactory;
 
@@ -38,119 +39,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.ServiceLoader;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 @Slf4j
 public class HeapDumpAnalysisApiExecutor extends AbstractApiExecutor<HeapDumpAnalyzer> {
 
-    static {
-        Map<String, String> config = new HashMap<>();
-        config.put(Constants.FRAMEWORK_STORAGE_CLEAN, Constants.FRAMEWORK_STORAGE_CLEAN_ONFIRSTINIT);
+    private static final Object RUNTIME_LOCK = new Object();
 
-        String apiBase = "org.eclipse.jifa.hda.api";
-        String commonBase = "org.eclipse.jifa.common";
-        String analysisBase = "org.eclipse.jifa.analysis";
-        String[] extras = {
-                apiBase,
-                commonBase,
-                commonBase + ".annotation",
-                commonBase + ".domain.exception",
-                commonBase + ".domain.request",
-                commonBase + ".domain.vo",
-                commonBase + ".enums",
-                commonBase + ".util",
-                analysisBase,
-                analysisBase + ".annotation",
-                analysisBase + ".cache",
-                analysisBase + ".listener",
-                analysisBase + ".support",
-                analysisBase + ".util",
-                "net.sf.cglib.beans",
-                "net.sf.cglib.core",
-                "net.sf.cglib.core.internal",
-                "net.sf.cglib.proxy",
-                "net.sf.cglib.reflect",
-                "net.sf.cglib.transform",
-                "net.sf.cglib.transform.impl",
-                "net.sf.cglib.util",
-                "org.apache.commons.lang3"
-        };
-        config.put(Constants.FRAMEWORK_SYSTEMPACKAGES_EXTRA, String.join(",", extras));
-        try {
-            String path = System.getProperty("java.io.tmpdir");
-            File dir = new File(path);
-            if (!dir.exists()) {
-                Files.createDirectory(Path.of(path));
-            }
-
-            String osgiWorkspace = path + "/osgi_workspace";
-            String osgiConfiguration = path + "/osgi_configuration";
-
-            if (Files.exists(Path.of(osgiWorkspace))) {
-                FileUtils.deleteQuietly(new File(osgiWorkspace));
-            }
-            if (Files.exists(Path.of(osgiConfiguration))) {
-                FileUtils.deleteQuietly(new File(osgiConfiguration));
-            }
-
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                FileUtils.deleteQuietly(new File(osgiWorkspace));
-                FileUtils.deleteQuietly(new File(osgiConfiguration));
-            }));
-
-            config.put(EquinoxLocations.PROP_INSTANCE_AREA_DEFAULT, osgiWorkspace);
-            config.put(Location.CONFIGURATION_AREA_TYPE, osgiConfiguration);
-
-            Framework framework = ServiceLoader.load(FrameworkFactory.class).iterator().next().newFramework(config);
-            framework.start();
-
-            List<String> dependencies;
-            try (BufferedReader br = new BufferedReader(
-                    new InputStreamReader(Objects.requireNonNull(HeapDumpAnalysisApiExecutor.class.getClassLoader().getResourceAsStream("mat-deps/list"))))) {
-                dependencies = Arrays.asList(br.readLine().split(","));
-            }
-
-            List<Bundle> bundles = new ArrayList<>();
-
-            for (String dependency : dependencies) {
-                // org.eclipse.osgi is the system bundle
-                if (!dependency.startsWith("org.eclipse.osgi-")) {
-                    URL resource = HeapDumpAnalysisApiExecutor.class.getClassLoader().getResource("mat-deps/" + dependency);
-                    try {
-                        assert resource != null;
-                        bundles.add(framework.getBundleContext().installBundle(resource.toString()));
-                    } catch (Throwable t) {
-                        log.error("Failed to install bundle: {}", dependency);
-                        throw  t;
-                    }
-                }
-            }
-
-            List<String> validNames = new ArrayList<>();
-            validNames.add("org.apache.felix.scr");
-            validNames.add("org.eclipse.equinox.event");
-            validNames.add("org.eclipse.jifa.hda.implementation");
-
-            for (Bundle bundle : bundles) {
-                if (validNames.contains(bundle.getSymbolicName())) {
-                    log.debug("starting bundle: {}", bundle);
-                    bundle.start();
-                }
-            }
-
-            PROVIDER = framework.getBundleContext()
-                                .getService(framework.getBundleContext()
-                                                     .getServiceReference(HeapDumpAnalyzer.Provider.class));
-
-        } catch (Throwable t) {
-            if (t instanceof RuntimeException rt) {
-                throw rt;
-            }
-            throw new RuntimeException(t);
-        }
-    }
-
-    private static final HeapDumpAnalyzer.Provider PROVIDER;
+    private static volatile FrameworkRuntime runtime;
 
     @Override
     public String namespace() {
@@ -193,7 +90,7 @@ public class HeapDumpAnalysisApiExecutor extends AbstractApiExecutor<HeapDumpAna
 
     @Override
     protected HeapDumpAnalyzer buildAnalyzer(Path target, Map<String, String> options, ProgressListener listener) {
-        return PROVIDER.provide(target, options, listener);
+        return runtime().provider.provide(target, options, listener);
     }
 
     @Override
@@ -201,6 +98,12 @@ public class HeapDumpAnalysisApiExecutor extends AbstractApiExecutor<HeapDumpAna
         if (heapDumpAnalyzer != null) {
             heapDumpAnalyzer.dispose();
         }
+    }
+
+    @Override
+    public void close() {
+        super.close();
+        closeRuntime();
     }
 
     private File indexFile(Path target) {
@@ -213,5 +116,197 @@ public class HeapDumpAnalysisApiExecutor extends AbstractApiExecutor<HeapDumpAna
             indexFileNamePrefix = dumpFileName + '.';
         }
         return target.resolveSibling(indexFileNamePrefix + "index").toFile();
+    }
+
+    static boolean runtimeInitialized() {
+        return runtime != null;
+    }
+
+    private static FrameworkRuntime runtime() {
+        FrameworkRuntime current = runtime;
+        if (current != null) {
+            return current;
+        }
+        synchronized (RUNTIME_LOCK) {
+            current = runtime;
+            if (current == null) {
+                current = createRuntime();
+                runtime = current;
+            }
+            return current;
+        }
+    }
+
+    private static void closeRuntime() {
+        synchronized (RUNTIME_LOCK) {
+            FrameworkRuntime current = runtime;
+            runtime = null;
+            if (current != null) {
+                current.close();
+            }
+        }
+    }
+
+    private static FrameworkRuntime createRuntime() {
+        Path tempPath = Path.of(System.getProperty("java.io.tmpdir"));
+        Path osgiWorkspace = tempPath.resolve("osgi_workspace");
+        Path osgiConfiguration = tempPath.resolve("osgi_configuration");
+        Framework framework = null;
+        try {
+            if (!Files.exists(tempPath)) {
+                Files.createDirectories(tempPath);
+            }
+
+            deleteQuietly(osgiWorkspace);
+            deleteQuietly(osgiConfiguration);
+
+            Map<String, String> config = frameworkConfig(osgiWorkspace, osgiConfiguration);
+            framework = ServiceLoader.load(FrameworkFactory.class).iterator().next().newFramework(config);
+            framework.start();
+
+            List<Bundle> bundles = installBundles(framework);
+            startBundles(bundles);
+
+            HeapDumpAnalyzer.Provider provider = framework.getBundleContext()
+                                                          .getService(framework.getBundleContext()
+                                                                               .getServiceReference(HeapDumpAnalyzer.Provider.class));
+            if (provider == null) {
+                throw new IllegalStateException("Failed to load heap dump analyzer provider from OSGi runtime");
+            }
+            return new FrameworkRuntime(framework, provider, osgiWorkspace, osgiConfiguration);
+        } catch (Throwable t) {
+            stopFramework(framework);
+            deleteQuietly(osgiWorkspace);
+            deleteQuietly(osgiConfiguration);
+            if (t instanceof RuntimeException rt) {
+                throw rt;
+            }
+            throw new RuntimeException(t);
+        }
+    }
+
+    private static Map<String, String> frameworkConfig(Path osgiWorkspace, Path osgiConfiguration) {
+        Map<String, String> config = new HashMap<>();
+        config.put(Constants.FRAMEWORK_STORAGE_CLEAN, Constants.FRAMEWORK_STORAGE_CLEAN_ONFIRSTINIT);
+        config.put(Constants.FRAMEWORK_SYSTEMPACKAGES_EXTRA, String.join(",", frameworkSystemPackages()));
+        config.put(EquinoxLocations.PROP_INSTANCE_AREA_DEFAULT, osgiWorkspace.toString());
+        config.put(Location.CONFIGURATION_AREA_TYPE, osgiConfiguration.toString());
+        return config;
+    }
+
+    private static String[] frameworkSystemPackages() {
+        String apiBase = "org.eclipse.jifa.hda.api";
+        String commonBase = "org.eclipse.jifa.common";
+        String analysisBase = "org.eclipse.jifa.analysis";
+        return new String[]{
+                apiBase,
+                commonBase,
+                commonBase + ".annotation",
+                commonBase + ".domain.exception",
+                commonBase + ".domain.request",
+                commonBase + ".domain.vo",
+                commonBase + ".enums",
+                commonBase + ".util",
+                analysisBase,
+                analysisBase + ".annotation",
+                analysisBase + ".cache",
+                analysisBase + ".listener",
+                analysisBase + ".support",
+                analysisBase + ".util",
+                "net.sf.cglib.beans",
+                "net.sf.cglib.core",
+                "net.sf.cglib.core.internal",
+                "net.sf.cglib.proxy",
+                "net.sf.cglib.reflect",
+                "net.sf.cglib.transform",
+                "net.sf.cglib.transform.impl",
+                "net.sf.cglib.util",
+                "org.apache.commons.lang3"
+        };
+    }
+
+    private static List<Bundle> installBundles(Framework framework) throws Throwable {
+        List<String> dependencies;
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(Objects.requireNonNull(HeapDumpAnalysisApiExecutor.class.getClassLoader().getResourceAsStream("mat-deps/list"))))) {
+            dependencies = Arrays.asList(br.readLine().split(","));
+        }
+
+        List<Bundle> bundles = new ArrayList<>();
+        for (String dependency : dependencies) {
+            if (!dependency.startsWith("org.eclipse.osgi-")) {
+                URL resource = HeapDumpAnalysisApiExecutor.class.getClassLoader().getResource("mat-deps/" + dependency);
+                try {
+                    assert resource != null;
+                    bundles.add(framework.getBundleContext().installBundle(resource.toString()));
+                } catch (Throwable t) {
+                    log.error("Failed to install bundle: {}", dependency);
+                    throw t;
+                }
+            }
+        }
+        return bundles;
+    }
+
+    private static void startBundles(List<Bundle> bundles) throws Exception {
+        List<String> validNames = new ArrayList<>();
+        validNames.add("org.apache.felix.scr");
+        validNames.add("org.eclipse.equinox.event");
+        validNames.add("org.eclipse.jifa.hda.implementation");
+
+        for (Bundle bundle : bundles) {
+            if (validNames.contains(bundle.getSymbolicName())) {
+                log.debug("starting bundle: {}", bundle);
+                bundle.start();
+            }
+        }
+    }
+
+    private static void stopFramework(Framework framework) {
+        if (framework == null) {
+            return;
+        }
+        try {
+            framework.stop();
+            FrameworkEvent event = framework.waitForStop(TimeUnit.SECONDS.toMillis(10));
+            if (event != null && event.getType() == FrameworkEvent.WAIT_TIMEDOUT) {
+                log.warn("Timed out while stopping heap dump OSGi runtime");
+            }
+        } catch (Throwable t) {
+            log.warn("Failed to stop heap dump OSGi runtime cleanly", t);
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        if (path != null && Files.exists(path)) {
+            FileUtils.deleteQuietly(path.toFile());
+        }
+    }
+
+    private static final class FrameworkRuntime {
+
+        private final Framework framework;
+
+        private final HeapDumpAnalyzer.Provider provider;
+
+        private final Path osgiWorkspace;
+
+        private final Path osgiConfiguration;
+
+        private FrameworkRuntime(Framework framework,
+                                 HeapDumpAnalyzer.Provider provider,
+                                 Path osgiWorkspace,
+                                 Path osgiConfiguration) {
+            this.framework = framework;
+            this.provider = provider;
+            this.osgiWorkspace = osgiWorkspace;
+            this.osgiConfiguration = osgiConfiguration;
+        }
+
+        private void close() {
+            stopFramework(framework);
+            deleteQuietly(osgiWorkspace);
+            deleteQuietly(osgiConfiguration);
+        }
     }
 }

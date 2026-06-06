@@ -1,0 +1,44 @@
+Threads Total: 73, NEW: 0, RUNNABLE: 47, BLOCKED: 0, WAITING: 3, TIMED_WAITING: 7, TERMINATED: 0, Internal threads: 16                                                                 
+ID      NAME                                         GROUP                  PRIORITY        STATE          %CPU           DELTA_TIME     TIME            INTERRUPTED    DAEMON         
+54      arthas-command-execute                       system                 5               RUNNABLE       1.2            0.002          0:0.006         false          true           
+-1      C1 CompilerThread3                           -                      -1              -              0.15           0.000          0:0.474         false          true           
+-1      VM Periodic Task Thread                      -                      -1              -              0.07           0.000          0:0.025         false          true           
+38      arthas-TermServer-1-3                        system                 5               TIMED_WAITING  0.07           0.000          0:0.006         false          true           
+53      ResultDistributor                            system                 5               TIMED_WAITING  0.05           0.000          0:0.025         false          true           
+-1      C2 CompilerThread0                           -                      -1              -              0.0            0.000          0:0.190         false          true           
+-1      C2 CompilerThread1                           -                      -1              -              0.0            0.000          0:0.188         false          true           
+-1      C2 CompilerThread2                           -                      -1              -              0.0            0.000          0:0.173         false          true           
+2       Reference Handler                            system                 10              WAITING        0.0            0.000          0:0.003         false          true           
+3       Finalizer                                    system                 8               WAITING        0.0            0.000          0:0.004         false          true           
+4       Signal Dispatcher                            system                 9               RUNNABLE       0.0            0.000          0:0.000         false          true           
+11      Attach Listener                              system                 9               RUNNABLE       0.0            0.000          0:0.007         false          true           
+13      arthas-timer                                 system                 9               WAITING        0.0            0.000          0:0.000         false          true           
+18      arthas-NettyHttpTelnetBootstrap-3-1          system                 5               RUNNABLE       0.0            0.000          0:0.006         false          true           
+19      arthas-NettyWebsocketTtyBootstrap-4-1        system                 5               RUNNABLE       0.0            0.000          0:0.043         false          true           
+20      arthas-NettyWebsocketTtyBootstrap-4-2        system                 5               RUNNABLE       0.0            0.000          0:0.007         false          true           
+21      arthas-shell-server                          system                 9               TIMED_WAITING  0.0            0.000          0:0.000         false          true           
+22      arthas-session-manager                       system                 9               TIMED_WAITING  0.0            0.000          0:0.000         false          true           
+23      arthas-NettyWebsocketTtyBootstrap-4-3        system                 5               RUNNABLE       0.0            0.000          0:0.025         false          true           
+24      mcp-keep-alive-scheduler                     system                 9               TIMED_WAITING  0.0            0.000          0:0.000         false          true           
+26      arthas-NettyHttpTelnetBootstrap-3-2          system                 5               RUNNABLE       0.0            0.000          0:0.018         false          true           
+27      arthas-NettyHttpTelnetBootstrap-3-3          system                 5               RUNNABLE       0.0            0.000          0:0.015         false          true           
+28      arthas-NettyHttpTelnetBootstrap-3-4          system                 5               RUNNABLE       0.0            0.000          0:0.013         false          true           
+29      arthas-NettyWebsocketTtyBootstrap-4-4        system                 5               RUNNABLE       0.0            0.000          0:0.028         false          true           
+30      arthas-NettyWebsocketTtyBootstrap-4-5        system                 5               RUNNABLE       0.0            0.000          0:0.018         false          true           
+31      arthas-TermServer-1-1                        system                 5               RUNNABLE       0.0            0.000          0:0.009         false          true           
+32      arthas-TermServer-1-2                        system                 5               RUNNABLE       0.0            0.000          0:0.008         false          true           
+33      arthas-NettyWebsocketTtyBootstrap-4-6        system                 5               RUNNABLE       0.0            0.000          0:0.005         false          true           
+34      arthas-NettyWebsocketTtyBootstrap-4-7        system                 5               RUNNABLE       0.0            0.000          0:0.005         false          true           
+35      arthas-NettyWebsocketTtyBootstrap-4-8        system                 5               RUNNABLE       0.0            0.000          0:0.005         false          true           
+36      arthas-NettyWebsocketTtyBootstrap-4-9        system                 5               RUNNABLE       0.0            0.000          0:0.004         false          true           
+37      arthas-TermServer-1-4                        system                 5               RUNNABLE       0.0            0.000          0:0.004         false          true           
+39      arthas-TermServer-1-5                        system                 5               RUNNABLE       0.0            0.000          0:0.002         false          true           
+40      arthas-TermServer-1-6                        system                 5               RUNNABLE       0.0            0.000          0:0.002         false          true           
+41      arthas-NettyWebsocketTtyBootstrap-4-10       system                 5               RUNNABLE       0.0            0.000          0:0.007         false          true           
+42      arthas-TermServer-1-7                        system                 5               RUNNABLE       0.0            0.000          0:0.038         false          true           
+43      arthas-NettyWebsocketTtyBootstrap-4-11       system                 5               RUNNABLE       0.0            0.000          0:0.004         false          true           
+44      arthas-NettyWebsocketTtyBootstrap-4-12       system                 5               RUNNABLE       0.0            0.000          0:0.004         false          true           
+45      arthas-NettyWebsocketTtyBootstrap-4-13       system                 5               RUNNABLE       0.0            0.000          0:0.003         false          true           
+46      arthas-TermServer-1-8                        system                 5               RUNNABLE       0.0            0.000          0:0.001         false          true           
+47      arthas-TermServer-1-9                        system                 5               RUNNABLE       0.0            0.000          0:0.001         false          true           
+48      arthas-NettyWebsocketTtyBootstrap-4-14       system                 5               RUNNABLE       0.0            0.000          0:0.081         false          true           

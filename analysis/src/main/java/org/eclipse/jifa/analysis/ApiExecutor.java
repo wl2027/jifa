@@ -45,4 +45,10 @@ public interface ApiExecutor {
     default Predicate<byte[]> matcher() {
         return null;
     }
+
+    /**
+     * Release executor level resources. Implementations should be reusable after close.
+     */
+    default void close() {
+    }
 }
